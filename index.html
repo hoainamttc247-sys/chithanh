@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoiceLab — Luyện Nói & Chuyển Giọng Nói Thành Văn Bản</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131b33;
+      --panel-2: #1a2545;
+      --text: #eef2ff;
+      --muted: #9aa7cc;
+      --accent: #4f8cff;
+      --accent-2: #22c55e;
+      --danger: #ef4444;
+      --border: rgba(255, 255, 255, 0.1);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top, #172347, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .app {
+      max-width: 980px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 18px 22px;
+      border-radius: 16px;
+    }
+    header h1 { margin: 0; font-size: 1.35rem; }
+    header p { margin: 4px 0 0; color: var(--muted); font-size: 0.92rem; }
+    .controls-top { display: flex; flex-wrap: wrap; gap: 10px; }
+    select, button, textarea {
+      font: inherit;
+      color: var(--text);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    select {
+      background: var(--panel-2);
+      padding: 10px 12px;
+      cursor: pointer;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 16px;
+    }
+    @media (max-width: 820px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      display: grid;
+      gap: 12px;
+    }
+    .card h2 { margin: 0; font-size: 1rem; color: #dbeafe; }
+    .prompt-box {
+      background: var(--panel-2);
+      border-radius: 12px;
+      padding: 14px;
+      line-height: 1.6;
+      font-size: 1.05rem;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    button {
+      background: var(--panel-2);
+      padding: 10px 14px;
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+    button:hover { opacity: 0.92; }
+    button:active { transform: scale(0.98); }
+    button.primary { background: var(--accent); border-color: transparent; font-weight: 600; }
+    button.recording { background: var(--danger); border-color: transparent; font-weight: 600; }
+    button.success { background: var(--accent-2); color: #052e16; border-color: transparent; font-weight: 600; }
+    textarea {
+      width: 100%;
+      min-height: 190px;
+      background: var(--panel-2);
+      padding: 14px;
+      line-height: 1.65;
+      resize: vertical;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .stat {
+      background: var(--panel-2);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+    }
+    .stat .val { font-size: 1.25rem; font-weight: 700; }
+    .stat .lbl { font-size: 0.8rem; color: var(--muted); }
+    .history {
+      display: grid;
+      gap: 10px;
+      max-height: 360px;
+      overflow: auto;
+    }
+    .hist-item {
+      background: var(--panel-2);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 0.92rem;
+    }
+    .hist-meta {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 0.78rem;
+      margin-bottom: 6px;
+    }
+    .status { font-size: 0.9rem; color: var(--muted); }
+    .status.live { color: #fca5a5; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>🎙️ VoiceLab — Luyện Nói & Chuyển Giọng Nói Thành Văn Bản</h1>
+        <p>Đa chủ đề • Chấm độ khớp câu mẫu • Lưu lịch sử • Xuất file TXT</p>
+      </div>
+      <div class="controls-top">
+        <select id="langSelect" aria-label="Chọn ngôn ngữ">
+          <option value="vi-VN">Tiếng Việt (vi-VN)</option>
+          <option value="en-US">English (en-US)</option>
+          <option value="zh-TW">中文繁體 (zh-TW)</option>
+        </select>
+        <select id="topicSelect" aria-label="Chọn chủ đề">
+          <option value="interview">Phỏng vấn xin việc</option>
+          <option value="travel">Du lịch & hỏi đường</option>
+          <option value="tech">Công nghệ & AI</option>
+          <option value="daily">Giao tiếp hằng ngày</option>
+          <option value="free">Tự do (không cần mẫu)</option>
+        </select>
+      </div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <div class="row" style="justify-content: space-between;">
+          <h2>Câu mẫu luyện đọc</h2>
+          <button id="nextPromptBtn" type="button">Đổi câu khác</button>
+        </div>
+        <div class="prompt-box" id="promptBox"></div>
+
+        <div class="row">
+          <button id="recordBtn" class="primary" type="button">● Bắt đầu nói</button>
+          <button id="listenSampleBtn" type="button">🔊 Nghe mẫu</button>
+          <button id="saveHistBtn" class="success" type="button">Lưu vào lịch sử</button>
+          <button id="exportBtn" type="button">Tải .TXT</button>
+          <button id="clearBtn" type="button">Xóa</button>
+        </div>
+        <div class="status" id="statusText">Sẵn sàng. Khuyên dùng Chrome hoặc Edge.</div>
+
+        <label for="transcript" style="font-size:0.9rem;color:var(--muted);">Văn bản nhận diện (bạn có thể sửa trực tiếp):</label>
+        <textarea id="transcript" placeholder="Giọng nói của bạn sẽ xuất hiện tại đây..."></textarea>
+
+        <div class="stats">
+          <div class="stat">
+            <div class="val" id="accuracyVal">—</div>
+            <div class="lbl">Độ khớp mẫu</div>
+          </div>
+          <div class="stat">
+            <div class="val" id="wordsVal">0</div>
+            <div class="lbl">Số từ</div>
+          </div>
+          <div class="stat">
+            <div class="val" id="timerVal">00:00</div>
+            <div class="lbl">Thời gian nói</div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="card">
+        <div class="row" style="justify-content: space-between;">
+          <h2>Lịch sử luyện tập</h2>
+          <button id="clearHistBtn" type="button">Xóa lịch sử</button>
+        </div>
+        <div class="history" id="historyList"></div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const PROMPTS = {
+      "vi-VN": {
+        interview: [
+          "Tôi có kinh nghiệm làm việc nhóm và luôn chủ động giải quyết vấn đề.",
+          "Mục tiêu của tôi trong năm nay là nâng cao kỹ năng giao tiếp và chuyên môn."
+        ],
+        travel: [
+          "Xin lỗi, cho tôi hỏi ga tàu điện ngầm gần nhất đi hướng nào?",
+          "Bạn có thể gợi ý cho tôi một quán ăn địa phương ngon không?"
+        ],
+        tech: [
+          "Trí tuệ nhân tạo đang thay đổi cách chúng ta học tập và làm việc mỗi ngày.",
+          "Kiểm thử kỹ lưỡng giúp sản phẩm ổn định và đáng tin cậy hơn."
+        ],
+        daily: [
+          "Hôm nay thời tiết rất đẹp, chúng ta đi dạo một lát nhé.",
+          "Cảm ơn bạn đã hỗ trợ mình hoàn thành bài tập đúng hạn."
+        ],
+        free: ["Tự do nói bất kỳ nội dung nào bạn muốn."]
+      },
+      "en-US": {
+        interview: [
+          "I enjoy collaborating with cross-functional teams to ship reliable products.",
+          "My biggest strength is breaking complex problems into clear steps."
+        ],
+        travel: [
+          "Excuse me, how do I get to the nearest train station from here?",
+          "Could I have a coffee to go and the bill, please?"
+        ],
+        tech: [
+          "Speech recognition turns spoken language into structured text in real time.",
+          "Good documentation saves hours of debugging later."
+        ],
+        daily: [
+          "Let's review our notes before tomorrow's presentation.",
+          "Practice makes speaking much more natural over time."
+        ],
+        free: ["Speak freely about any topic you like."]
+      },
+      "zh-TW": {
+        interview: [
+          "我喜歡與團隊合作，並在期限內完成專案目標。",
+          "我希望持續精進自己的專業能力與溝通技巧。"
+        ],
+        travel: [
+          "不好意思，請問最近的捷運站在哪裡？",
+          "請問這附近有推薦的在地美食嗎？"
+        ],
+        tech: [
+          "語音辨識能把口語快速轉換成文字，方便整理筆記。",
+          "清楚的架構能讓系統更容易維護。"
+        ],
+        daily: [
+          "今天天氣很好，我們一起去散步吧。",
+          "謝謝你今天的幫忙，我們下次見。"
+        ],
+        free: ["你可以自由練習任何想說的內容。"]
+      }
+    };
+
+    const langSelect = document.getElementById("langSelect");
+    const topicSelect = document.getElementById("topicSelect");
+    const promptBox = document.getElementById("promptBox");
+    const transcript = document.getElementById("transcript");
+    const recordBtn = document.getElementById("recordBtn");
+    const statusText = document.getElementById("statusText");
+    const historyList = document.getElementById("historyList");
+
+    let promptIndex = 0;
+    let isRecording = false;
+    let finalText = "";
+    let seconds = 0;
+    let timerId = null;
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = SpeechRecognition ? new SpeechRecognition() : null;
+
+    function currentPrompts() {
+      const lang = langSelect.value;
+      const topic = topicSelect.value;
+      return PROMPTS[lang]?.[topic] || ["Hãy luyện nói."];
+    }
+
+    function renderPrompt() {
+      const list = currentPrompts();
+      promptBox.textContent = list[promptIndex % list.length];
+      updateMetrics();
+    }
+
+    function normalize(str) {
+      return str.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim();
+    }
+
+    function calcSimilarity(a, b) {
+      const wa = new Set(normalize(a).split(" ").filter(Boolean));
+      const wb = new Set(normalize(b).split(" ").filter(Boolean));
+      if (!wa.size || !wb.size) return null;
+      let hit = 0;
+      wa.forEach((w) => { if (wb.has(w)) hit++; });
+      return Math.round((hit / Math.max(wa.size, wb.size)) * 100);
+    }
+
+    function updateMetrics() {
+      const text = transcript.value.trim();
+      const words = text ? text.split(/\s+/).length : 0;
+      document.getElementById("wordsVal").textContent = words;
+
+      const isFree = topicSelect.value === "free";
+      const sim = isFree ? null : calcSimilarity(promptBox.textContent, text);
+      document.getElementById("accuracyVal").textContent = sim === null ? "—" : sim + "%";
+    }
+
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function startTimer() {
+      stopTimer();
+      timerId = setInterval(() => {
+        seconds++;
+        document.getElementById("timerVal").textContent = formatTime(seconds);
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (timerId) clearInterval(timerId);
+      timerId = null;
+    }
+
+    function loadHistory() {
+      const items = JSON.parse(localStorage.getItem("voicelab_history") || "[]");
+      historyList.innerHTML = items.length ? "" : '<div class="status">Chưa có bản ghi nào.</div>';
+      items.forEach((it) => {
+        const div = document.createElement("div");
+        div.className = "hist-item";
+        div.innerHTML = `
+          <div class="hist-meta">
+            <span>${it.lang} • ${it.topic}</span>
+            <span>${it.time}</span>
+          </div>
+          <div>${it.text}</div>
+        `;
+        historyList.appendChild(div);
+      });
+    }
+
+    if (recognition) {
+      recognition.continuous = true;
+      recognition.interimResults = true;
+
+      recognition.onresult = (event) => {
+        let interim = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const res = event.results[i];
+          if (res.isFinal) finalText += res[0].transcript + " ";
+          else interim += res[0].transcript;
+        }
+        transcript.value = (finalText + interim).trim();
+        updateMetrics();
+      };
+
+      recognition.onerror = (e) => {
+        statusText.textContent = "Lỗi micro: " + e.error;
+        stopRecording();
+      };
+    } else {
+      statusText.textContent = "Trình duyệt này chưa hỗ trợ SpeechRecognition (hãy thử Chrome/Edge).";
+    }
+
+    function startRecording() {
+      if (!recognition) return;
+      finalText = transcript.value ? transcript.value + " " : "";
+      recognition.lang = langSelect.value;
+      recognition.start();
+      isRecording = true;
+      recordBtn.textContent = "■ Dừng nói";
+      recordBtn.className = "recording";
+      statusText.textContent = "Đang nghe... hãy nói rõ ràng.";
+      statusText.className = "status live";
+      startTimer();
+    }
+
+    function stopRecording() {
+      if (recognition && isRecording) recognition.stop();
+      isRecording = false;
+      recordBtn.textContent = "● Bắt đầu nói";
+      recordBtn.className = "primary";
+      statusText.textContent = "Đã dừng ghi âm.";
+      statusText.className = "status";
+      stopTimer();
+    }
+
+    recordBtn.addEventListener("click", () => (isRecording ? stopRecording() : startRecording()));
+    langSelect.addEventListener("change", () => { promptIndex = 0; renderPrompt(); });
+    topicSelect.addEventListener("change", () => { promptIndex = 0; renderPrompt(); });
+    document.getElementById("nextPromptBtn").addEventListener("click", () => { promptIndex++; renderPrompt(); });
+    transcript.addEventListener("input", updateMetrics);
+
+    document.getElementById("listenSampleBtn").addEventListener("click", () => {
+      if (!("speechSynthesis" in window)) return;
+      const u = new SpeechSynthesisUtterance(promptBox.textContent);
+      u.lang = langSelect.value;
+      speechSynthesis.cancel();
+      speechSynthesis.speak(u);
+    });
+
+    document.getElementById("saveHistBtn").addEventListener("click", () => {
+      const text = transcript.value.trim();
+      if (!text) return;
+      const items = JSON.parse(localStorage.getItem("voicelab_history") || "[]");
+      items.unshift({
+        lang: langSelect.value,
+        topic: topicSelect.options[topicSelect.selectedIndex].text,
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        text
+      });
+      localStorage.setItem("voicelab_history", JSON.stringify(items.slice(0, 30)));
+      loadHistory();
+    });
+
+    document.getElementById("clearHistBtn").addEventListener("click", () => {
+      localStorage.removeItem("voicelab_history");
+      loadHistory();
+    });
+
+    document.getElementById("exportBtn").addEventListener("click", () => {
+      const blob = new Blob([transcript.value], { type: "text/plain;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "voicelab-transcript.txt";
+      a.click();
+    });
+
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      finalText = "";
+      transcript.value = "";
+      seconds = 0;
+      document.getElementById("timerVal").textContent = "00:00";
+      updateMetrics();
+    });
+
+    renderPrompt();
+    loadHistory();
+  </script>
+</body>
+</html>
